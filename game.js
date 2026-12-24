@@ -1,6 +1,6 @@
 export const weapons={dagger:{name:'匕首',pace:1,mult:1},sword:{name:'剑',pace:1.5,mult:1.5},axe:{name:'斧',pace:2,mult:2}};
 export const skills={
- drain:{name:'血契',prefix:'吸血',pace:2,duration:1.2,desc:'持续1.2秒，攻击者每次攻击回复12生命'},
+ drain:{name:'血契',prefix:'吸血',pace:2,duration:1.2,desc:'持续1.2秒，队内攻击者每次攻击回复12生命'},
  haste:{name:'疾风',prefix:'快嘴',pace:1.8,desc:'立即推进其他存活队友剩余读条的50%，不影响自身'},
  assist:{name:'帮助',prefix:'助手',pace:1,desc:'其他存活队友中读条秒数最低者进度+0.5秒'},
  heal:{name:'回春',prefix:'妈咪',pace:3,desc:'全体未倒下队友立即回复22生命'},
@@ -13,6 +13,8 @@ let id=0;
 export function recruit(rng=Math.random){const skill=Object.keys(skills)[Math.floor(rng()*7)],surname=surnames[Math.floor(rng()*surnames.length)];const prime=37+Math.floor(rng()*4);return {id:++id,prime,baseLevel:30,name:skills[skill].prefix+surname,age:30+Math.floor(rng()*4),limit:52+Math.floor(rng()*5),unlock:prime+7,skill,weapon:Object.keys(weapons)[Math.floor(rng()*3)],power:22+Math.floor(rng()*7),vigor:95+Math.floor(rng()*16)};}
 export function stats(c){const prime=c.prime??37,base=c.baseLevel??30;const growth=Math.max(0,Math.min(c.age-base,prime-base)),decline=Math.max(0,c.age-prime);return {attack:Math.max(4,c.power+growth*2-decline*2)+(c.attackBonus??0),hp:Math.max(30,c.vigor+growth*5-decline*5)};}
 export function generateRoute(rng=Math.random){return Array.from({length:21},(_,i)=>i===20?['boss']:(i===9||i===19)?['gate']:Array.from({length:2+Math.floor(rng()*2)},()=>['fight','recruit','event'][Math.floor(rng()*3)]));}
+export function generateCampaignRoute(rng=Math.random){return [['introSolo'],['introRecruit'],['introNotes'],['introDuo'],...generateRoute(rng)];}
+export function createIntroBattle(team,duo=false){const b=createBattle(team,0,false,()=>duo?.6:0);for(const e of b.enemies){e.hp=e.maxHp=duo?260:280;e.attack=duo?7:6;}return b;}
 export function ageRoster(roster,amount,ids=roster.map(c=>c.id)){const selected=new Set(ids);const dead=[];for(const c of roster){if(selected.has(c.id))c.age+=amount;if(c.age>=c.limit)dead.push(c);}return {alive:roster.filter(c=>c.age<c.limit),dead};}
 export function enemyCount(stage,rng=Math.random){const t=Math.max(0,Math.min(1,stage/20));const weights=[.55*(1-t)+.03*t,.35*(1-t)+.12*t,.08*(1-t)+.4*t,.02*(1-t)+.45*t];let r=rng();for(let i=0;i<4;i++){r-=weights[i];if(r<0)return i+1;}return 4;}
 export function createBattle(team,stage,boss=false,rng=Math.random){const count=boss?4:enemyCount(stage,rng);return {allies:team.map((c,i)=>{const pace=effectivePace(c);return {...c,...stats(c),maxHp:stats(c).hp,pace,charge:pace*((i*.237+.11)%.65),actions:0,damage:0,kills:0,sharpened:false};}),enemies:Array.from({length:count},(_,i)=>{const hp=boss&&i===0?550:Math.round((720+stage*15)/count);return {name:boss&&i===0?'终钟守卫':['荒原游魂','巡路石像','残响','铁卫'][i],hp,maxHp:hp,attack:boss?17:8+stage*.35,pace:Math.max(2.2,3.3-stage*.025+i*.15),charge:.17+i*.41,actions:0};}),focus:null,time:0,buffs:{drain:0,enchant:0},events:[],result:null};}
@@ -48,7 +50,7 @@ export const rewards={bandage:{name:'绷带',desc:'指定角色永久获得每�
 export function applyReward(c,key){if(key==='bandage')c.regen=(c.regen??0)+2;if(key==='tongue')c.paceReduction=(c.paceReduction??0)+.2;if(key==='clock')c.age=Math.max(c.baseLevel??30,c.age-2);if(key==='heart')c.limit++;if(key==='resin')c.attackBonus=(c.attackBonus??0)+5;return c;}
 export function addRival(b,c){const base=createBattle([c],0).allies[0];b.enemies.unshift({...base,damage:0});b.enemies=b.enemies.slice(0,4);return b;}
 
-export const nodes={event:{name:'随机事件',icon:'?',desc:'未知的遭遇 · 进入后揭晓'},fight:{name:'荒原交锋',icon:'⚔',desc:'自动战斗 · 每击杀+2经验 · 战后成长与效果奖励'},recruit:{name:'偶遇同行者',icon:'✦',desc:'随机遇见 3 位角色 · 选择 1 位'},study:{name:'旧日手记',icon:'▤',desc:'获得 6 经验，留待分配'},years:{name:'流年之风',icon:'◷',desc:'包括后备，全员等级 +2 · 获得 3 经验'},gate:{name:'岁月关隘',icon:'⌛',desc:'花完库存经验才能通过'},boss:{name:'终钟之庭',icon:'♜',desc:'最终自动战斗 · 击败终钟守卫'}};
+export const nodes={introSolo:{name:'荒原初战',icon:'⚔',desc:'前方有一名敌人'},introRecruit:{name:'耳边传来一个亲切的声音',icon:'?',desc:'有人在路旁呼唤你'},introNotes:{name:'随机事件',icon:'?',desc:'未知的遭遇 · 进入后揭晓'},introDuo:{name:'结伴迎敌',icon:'⚔',desc:'两名敌人挡住了去路'},event:{name:'随机事件',icon:'?',desc:'未知的遭遇 · 进入后揭晓'},fight:{name:'荒原交锋',icon:'⚔',desc:'自动战斗 · 每击杀+2经验 · 战后成长与效果奖励'},recruit:{name:'偶遇同行者',icon:'✦',desc:'随机遇见 3 位角色 · 选择 1 位'},study:{name:'旧日手记',icon:'▤',desc:'获得 6 经验，留待分配'},years:{name:'流年之风',icon:'◷',desc:'包括后备，全员等级 +2 · 获得 3 经验'},gate:{name:'岁月关隘',icon:'⌛',desc:'花完库存经验才能通过'},boss:{name:'终钟之庭',icon:'♜',desc:'最终自动战斗 · 击败终钟守卫'}};
 
 
 export function recoverAfterBattle(b){if(!b.result)return;for(const a of b.allies){a.hp=a.maxHp;a.charge=0;a.sharpened=false;}for(const k in b.buffs)b.buffs[k]=0;}

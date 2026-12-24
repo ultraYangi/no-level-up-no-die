@@ -7,3 +7,9 @@ dist/
 !.env.example
 .DS_Store
 Thumbs.db
+src-tauri/target/
+src-tauri/gen/
+
+# Local installer tooling downloads
+/nsis-*.zip
+/nsis_tauri_utils.zip

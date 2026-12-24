@@ -1,1 +1,18 @@
-{"name":"remaining-years","private":true,"type":"module","scripts":{"start":"node server.js","test":"node --test game.test.js"}}
+{
+  "name": "no-level-up-no-die",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test game.test.js",
+    "build:web": "node scripts/build-web.mjs",
+    "dev:desktop": "tauri dev",
+    "build:desktop": "tauri build --no-bundle",
+    "tauri": "tauri",
+    "build:installer": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  },
+  "version": "0.2.0"
+}
