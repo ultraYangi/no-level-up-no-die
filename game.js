@@ -17,29 +17,31 @@ export function generateCampaignRoute(rng=Math.random){return [['introSolo'],['i
 export function createIntroBattle(team,duo=false){const b=createBattle(team,0,false,()=>duo?.6:0);for(const e of b.enemies){e.hp=e.maxHp=duo?260:280;e.attack=duo?7:6;}return b;}
 export function ageRoster(roster,amount,ids=roster.map(c=>c.id)){const selected=new Set(ids);const dead=[];for(const c of roster){if(selected.has(c.id))c.age+=amount;if(c.age>=c.limit)dead.push(c);}return {alive:roster.filter(c=>c.age<c.limit),dead};}
 export function enemyCount(stage,rng=Math.random){const t=Math.max(0,Math.min(1,stage/20));const weights=[.55*(1-t)+.03*t,.35*(1-t)+.12*t,.08*(1-t)+.4*t,.02*(1-t)+.45*t];let r=rng();for(let i=0;i<4;i++){r-=weights[i];if(r<0)return i+1;}return 4;}
-export function createBattle(team,stage,boss=false,rng=Math.random){const count=boss?4:enemyCount(stage,rng);return {allies:team.map((c,i)=>{const pace=effectivePace(c);return {...c,...stats(c),maxHp:stats(c).hp,pace,charge:pace*((i*.237+.11)%.65),actions:0,damage:0,kills:0,sharpened:false};}),enemies:Array.from({length:count},(_,i)=>{const hp=boss&&i===0?550:Math.round((720+stage*15)/count);return {name:boss&&i===0?'终钟守卫':['荒原游魂','巡路石像','残响','铁卫'][i],hp,maxHp:hp,attack:boss?17:8+stage*.35,pace:Math.max(2.2,3.3-stage*.025+i*.15),charge:.17+i*.41,actions:0};}),focus:null,time:0,buffs:{drain:0,enchant:0},events:[],result:null};}
+export function createBattle(team,stage,boss=false,rng=Math.random){const count=boss?4:enemyCount(stage,rng);return {allies:team.map((c,i)=>{const pace=effectivePace(c);return {...c,...stats(c),maxHp:stats(c).hp,pace,charge:pace*((i*.237+.11)%.65),actions:0,damage:0,kills:0,sharpened:false};}),enemies:Array.from({length:count},(_,i)=>{const hp=boss&&i===0?550:Math.round((720+stage*15)/count);return {name:boss&&i===0?'终钟守卫':['荒原游魂','巡路石像','残响','铁卫'][i],hp,maxHp:hp,attack:boss?17:8+stage*.35,pace:Math.max(2.2,3.3-stage*.025+i*.15),charge:.17+i*.41,actions:0};}),focus:null,time:0,buffs:{drain:0,enchant:0},events:[],visuals:[],visualId:0,result:null};}
 export function settleGrowth(roster,b){if(b.growthSettled||!b.result)return null;b.growthSettled=true;const reports=[];let kills=0;for(const fighter of b.allies){kills+=fighter.kills??0;const c=roster.find(x=>x.id===fighter.id);if(!c)continue;const before={...c};c.age+=1+(fighter.kills??0);reports.push({before,after:{...c},kills:fighter.kills??0,dead:c.age>=c.limit});}return {reports,xp:kills*2,alive:roster.filter(c=>c.age<c.limit)};}
 export function enterRoom(state){if(state.enteredRoom===state.step)return [];state.enteredRoom=state.step;const result=ageRoster(state.roster,1);state.roster=result.alive;state.active=state.active.map(id=>state.roster.some(c=>c.id===id)?id:null);return result.dead;}
 export function tick(b,dt){let remaining=dt;while(remaining>1e-8&&!b.result){const step=Math.min(.02,remaining);stepBattle(b,step);remaining-=step;}return b;}
 function stepBattle(b,dt){
  if(b.focus!=null&&!(b.enemies[b.focus]?.hp>0))b.focus=null;b.time+=dt;
- b.enemyBuffs??={drain:0,enchant:0};
+ b.enemyBuffs??={drain:0,enchant:0};b.visuals??=[];b.visuals=b.visuals.filter(e=>b.time-e.time<1.2);
+ const visual=(a,targets,label)=>{if(!targets.length)return;const key=x=>b.allies.includes(x)?'a'+b.allies.indexOf(x):'e'+b.enemies.indexOf(x);const source=key(a);b.visuals.push({id:++b.visualId,time:b.time,source,targets:targets.map(key),label,kind:source[0]==='e'?(targets.every(x=>b.enemies.includes(x))?'enemyBuff':'incoming'):targets.every(x=>b.allies.includes(x))?'buff':'outgoing'});};
  for(const buffs of [b.buffs,b.enemyBuffs])for(const k in buffs)buffs[k]=Math.max(0,buffs[k]-dt);
  const note=t=>{b.events.unshift(t);b.events=b.events.slice(0,8);};
  const ready=[];
  for(const [team,buffs] of [[b.allies,b.buffs],[b.enemies,b.enemyBuffs]])for(const a of team){if(a.hp<=0)continue;a.hp=Math.min(a.maxHp,a.hp+(a.regen??0)*dt);a.charge+=dt;if(a.charge+1e-8>=a.pace)ready.push(a);}
  for(const a of ready){if(a.hp<=0||a.charge+1e-8<a.pace)continue;const enemy=b.enemies.includes(a),own=enemy?b.enemies:b.allies,opp=enemy?b.allies:b.enemies,buffs=enemy?b.enemyBuffs:b.buffs;a.charge=Math.max(0,a.charge-a.pace);a.actions++;
  if(a.skill&&a.age>=a.unlock){switch(a.skill){
- case 'haste':for(const x of own)if(x!==a&&x.hp>0)x.charge+=Math.max(0,x.pace-x.charge)*.5;break;
- case 'heal':for(const x of own)if(x.hp>0)x.hp=Math.min(x.maxHp,x.hp+22);break;
- case 'assist':{const x=own.filter(x=>x!==a&&x.hp>0).sort((x,y)=>x.charge-y.charge)[0];if(x)x.charge=Math.min(x.pace,x.charge+.5);break;}
- case 'sharpen':for(const x of own)if(x.hp>0)x.sharpened=true;break;
- case 'disrupt':for(const x of opp)if(x.hp>0)x.charge=Math.max(0,x.charge-.5);break;
- default:buffs[a.skill]=skills[a.skill].duration;
+ case 'haste':{const targets=own.filter(x=>x!==a&&x.hp>0&&x.charge<x.pace);for(const x of targets)x.charge+=Math.max(0,x.pace-x.charge)*.5;visual(a,targets,'读条推进');break;}
+ case 'heal':{const targets=own.filter(x=>x.hp>0&&x.hp<x.maxHp);for(const x of targets)x.hp=Math.min(x.maxHp,x.hp+22);visual(a,targets,'回血');break;}
+ case 'assist':{const x=own.filter(x=>x!==a&&x.hp>0).sort((x,y)=>x.charge-y.charge)[0];if(x){const before=x.charge;x.charge=Math.min(x.pace,x.charge+.5);if(x.charge>before)visual(a,[x],'帮助');}break;}
+ case 'sharpen':{const targets=own.filter(x=>x.hp>0&&!x.sharpened);for(const x of targets)x.sharpened=true;visual(a,targets,'磨刀');break;}
+ case 'disrupt':{const targets=opp.filter(x=>x.hp>0&&x.charge>0);for(const x of targets)x.charge=Math.max(0,x.charge-.5);visual(a,targets,'读条削减');break;}
+ default:buffs[a.skill]=skills[a.skill].duration;visual(a,own.filter(x=>x.hp>0),skills[a.skill].name);
  }note(`${a.name} · ${skills[a.skill].name}`);continue;}
  const focused=!enemy&&b.focus!=null?b.enemies[b.focus]:null;const target=focused?.hp>0?focused:opp.find(x=>x.hp>0);if(!target)continue;
  const dmg=Math.round(a.attack*(a.weapon?weapons[a.weapon].mult:1)*(a.sharpened?2:1))+(buffs.enchant>0?10:0);a.sharpened=false;const actual=Math.min(target.hp,dmg);if(!enemy)a.damage+=actual;target.hp=Math.max(0,target.hp-dmg);if(!enemy&&target.hp===0)a.kills=(a.kills??0)+1;
- if(buffs.drain>0)a.hp=Math.min(a.maxHp,a.hp+12);
+ visual(a,[target],buffs.enchant>0?'攻击·附伤':'攻击');
+ if(buffs.drain>0){const before=a.hp;a.hp=Math.min(a.maxHp,a.hp+12);if(a.hp>before)visual(a,[a],'吸血');}
  if(target.medkit&&target.hp>0&&target.hp<target.maxHp*.3){target.hp=Math.min(target.maxHp,target.hp+target.maxHp*.4);target.medkit=false;note(`${target.name} · 急救包触发`);}
  note(`${a.name} 攻击 ${target.name} −${actual}`);
  }

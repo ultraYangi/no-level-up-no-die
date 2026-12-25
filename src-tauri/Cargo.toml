@@ -1,6 +1,6 @@
 [package]
 name = "no-level-up-no-die"
-version = "0.2.0"
+version = "0.2.1"
 description = "Age-based party auto-battler"
 authors = ["ultraYangi"]
 license = ""
