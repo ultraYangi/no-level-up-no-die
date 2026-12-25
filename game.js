@@ -1,3 +1,4 @@
+export const BATTLE_LIMIT=60;
 export const weapons={dagger:{name:'匕首',pace:1,mult:1},sword:{name:'剑',pace:1.5,mult:1.5},axe:{name:'斧',pace:2,mult:2}};
 export const skills={
  drain:{name:'血契',prefix:'吸血',pace:2,duration:1.2,desc:'持续1.2秒，队内攻击者每次攻击回复12生命'},
@@ -22,7 +23,7 @@ export function settleGrowth(roster,b){if(b.growthSettled||!b.result)return null
 export function enterRoom(state){if(state.enteredRoom===state.step)return [];state.enteredRoom=state.step;const result=ageRoster(state.roster,1);state.roster=result.alive;state.active=state.active.map(id=>state.roster.some(c=>c.id===id)?id:null);return result.dead;}
 export function tick(b,dt){let remaining=dt;while(remaining>1e-8&&!b.result){const step=Math.min(.02,remaining);stepBattle(b,step);remaining-=step;}return b;}
 function stepBattle(b,dt){
- if(b.focus!=null&&!(b.enemies[b.focus]?.hp>0))b.focus=null;b.time+=dt;
+ if(b.focus!=null&&!(b.enemies[b.focus]?.hp>0))b.focus=null;b.time=Math.min(BATTLE_LIMIT,b.time+dt);
  b.enemyBuffs??={drain:0,enchant:0};b.visuals??=[];b.visuals=b.visuals.filter(e=>b.time-e.time<1.2);
  const visual=(a,targets,label)=>{if(!targets.length)return;const key=x=>b.allies.includes(x)?'a'+b.allies.indexOf(x):'e'+b.enemies.indexOf(x);const source=key(a);b.visuals.push({id:++b.visualId,time:b.time,source,targets:targets.map(key),label,kind:source[0]==='e'?(targets.every(x=>b.enemies.includes(x))?'enemyBuff':'incoming'):targets.every(x=>b.allies.includes(x))?'buff':'outgoing'});};
  for(const buffs of [b.buffs,b.enemyBuffs])for(const k in buffs)buffs[k]=Math.max(0,buffs[k]-dt);
@@ -45,7 +46,7 @@ function stepBattle(b,dt){
  if(target.medkit&&target.hp>0&&target.hp<target.maxHp*.3){target.hp=Math.min(target.maxHp,target.hp+target.maxHp*.4);target.medkit=false;note(`${target.name} · 急救包触发`);}
  note(`${a.name} 攻击 ${target.name} −${actual}`);
  }
- if(b.enemies.every(e=>e.hp<=0))b.result='win';else if(b.allies.every(a=>a.hp<=0)||b.time>=90)b.result='lose';
+ if(b.enemies.every(e=>e.hp<=0))b.result='win';else if(b.allies.every(a=>a.hp<=0)||b.time>=BATTLE_LIMIT)b.result='lose';
 }
 export function effectivePace(c){return Math.max(.5,(c.age>=c.unlock?skills[c.skill].pace:weapons[c.weapon].pace)-(c.paceReduction??0));}
 export const rewards={bandage:{name:'绷带',desc:'指定角色永久获得每秒恢复 2 点生命；仅战斗中生效，不复活倒下者。'},medkit:{name:'急救包',desc:'下一场战斗，首位出战队员首次受到非致命伤后生命低于30%时，回复40%最大生命。每场最多触发一次。'},tongue:{name:'一本绕口令',desc:'指定角色永久缩短读条 0.2 秒；武器与功能技能均有效，最低 0.5 秒。'},clock:{name:'反方向的钟',desc:'指定角色等级降低2级，最低30级；回到解锁等级前会恢复武器攻击。'},heart:{name:'心脑方',desc:'指定角色等级上限永久增加1级。'},resin:{name:'松脂',desc:'指定角色攻击力永久增加5点，独立于等级衰减。'}};

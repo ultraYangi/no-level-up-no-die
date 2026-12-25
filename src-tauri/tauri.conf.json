@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "不升级就不会死",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "identifier": "com.ultrayangi.nolevelupnodie",
   "build": {
     "frontendDist": "../dist",
